@@ -1,0 +1,274 @@
+# Pharmacy Knowledge Graph Ontology
+# Source of truth for entities, relationships, and properties.
+# Changes here must be reflected in schema/neo4j_constraints.cypher and src/graph/loader.py.
+
+version: "0.1.0"
+language: "vi-VN"
+
+# ---------------------------------------------------------------------------
+# Node labels
+# ---------------------------------------------------------------------------
+nodes:
+
+  Product:
+    description: "Một SKU cụ thể trong danh mục bán hàng của nhà thuốc (merchant)."
+    keys: [sku]
+    properties:
+      sku: {type: string, required: true}
+      name: {type: string, required: true}
+      price_vnd: {type: integer}
+      stock_qty: {type: integer}
+      barcode: {type: string}
+      registration_number: {type: string, description: "Số đăng ký (SĐK) tại Cục QLD"}
+      package_size: {type: string, description: "VD: hộp 10 vỉ x 10 viên"}
+      source_ids: {type: "list<string>", description: "IDs từ các nguồn đã map (drugbank_vn, long_chau, ...)"}
+      created_at: {type: datetime}
+      updated_at: {type: datetime}
+
+  Drug:
+    description: "Thực thể thuốc chuẩn hoá sau entity resolution. Nhiều Product có thể map về 1 Drug."
+    keys: [canonical_id]
+    properties:
+      canonical_id: {type: string, required: true}
+      canonical_name: {type: string, required: true}
+      registration_number: {type: string}
+      is_prescription: {type: boolean, required: true, description: "true = ETC, false = OTC"}
+      status: {type: string, enum: [active, withdrawn, suspended], default: active}
+      valid_from: {type: date}
+      valid_to: {type: date}
+      summary: {type: string, description: "Tóm tắt công dụng, dùng để embedding"}
+      embedding: {type: "list<float>", description: "text-embedding-3-large của summary"}
+
+  ActiveIngredient:
+    description: "Hoạt chất (INN). Chuẩn hoá từ tên Latin + Việt hoá."
+    keys: [inn_code]
+    properties:
+      inn_code: {type: string, required: true, description: "Mã INN WHO hoặc fallback slug"}
+      name_latin: {type: string, required: true}
+      name_vi: {type: string}
+      synonyms: {type: "list<string>"}
+
+  Strength:
+    description: "Hàm lượng hoạt chất (value + unit)."
+    keys: [value, unit]
+    properties:
+      value: {type: float, required: true}
+      unit: {type: string, required: true, description: "mg, g, ml, IU, %, mcg"}
+
+  DosageForm:
+    description: "Dạng bào chế."
+    keys: [code]
+    properties:
+      code: {type: string, required: true, description: "tablet, capsule, syrup, injection, cream, ..."}
+      name_vi: {type: string}
+
+  Route:
+    description: "Đường dùng."
+    keys: [code]
+    properties:
+      code: {type: string, required: true, description: "PO, IV, IM, SC, topical, inhalation, ..."}
+      name_vi: {type: string}
+
+  ATCClass:
+    description: "WHO ATC classification (5 levels)."
+    keys: [code]
+    properties:
+      code: {type: string, required: true, description: "VD: N02BE01"}
+      level: {type: integer, required: true, description: "1-5"}
+      name_en: {type: string}
+      name_vi: {type: string}
+
+  Indication:
+    description: "Chỉ định điều trị, gắn với ICD-10 khi có thể."
+    keys: [code]
+    properties:
+      code: {type: string, required: true, description: "ICD-10 code hoặc slug nội bộ IND-*"}
+      name_vi: {type: string, required: true}
+      name_en: {type: string}
+      description: {type: string}
+      embedding: {type: "list<float>"}
+
+  Symptom:
+    description: "Triệu chứng — bao gồm cả tên dân gian lẫn thuật ngữ y khoa."
+    keys: [code]
+    properties:
+      code: {type: string, required: true}
+      name_vi: {type: string, required: true}
+      synonyms: {type: "list<string>", description: "VD: nóng sốt, sốt cao, lên cơn sốt"}
+      embedding: {type: "list<float>"}
+
+  Contraindication:
+    description: "Điều kiện chống chỉ định (bệnh lý, nhóm bệnh nhân, thuốc)."
+    keys: [code]
+    properties:
+      code: {type: string, required: true}
+      name_vi: {type: string, required: true}
+      category: {type: string, enum: [condition, patient_group, drug, allergen]}
+
+  TherapeuticGroup:
+    description: "Nhóm điều trị nội bộ (bổ sung cho ATC khi cần)."
+    keys: [code]
+    properties:
+      code: {type: string, required: true}
+      name_vi: {type: string}
+
+  Manufacturer:
+    description: "Nhà sản xuất."
+    keys: [code]
+    properties:
+      code: {type: string, required: true}
+      name: {type: string, required: true}
+      country: {type: string}
+
+  PrescriptionTemplate:
+    description: "Đơn thuốc mẫu được kê sẵn cho 1 tình huống phổ biến."
+    keys: [template_id]
+    properties:
+      template_id: {type: string, required: true}
+      name_vi: {type: string, required: true}
+      target_patient: {type: string, description: "người lớn, trẻ em >6 tuổi, ..."}
+      notes: {type: string}
+      created_by: {type: string, description: "dược sĩ ký off"}
+      approved_at: {type: datetime}
+
+  Source:
+    description: "Nguồn dữ liệu (provenance)."
+    keys: [source_id]
+    properties:
+      source_id: {type: string, required: true, description: "dav_gov_vn, drugbank_vn, mims_vn, long_chau, ..."}
+      name: {type: string}
+      url: {type: string}
+      precedence: {type: integer, description: "Ưu tiên khi conflict (cao hơn = tin hơn)"}
+
+# ---------------------------------------------------------------------------
+# Relationships
+# ---------------------------------------------------------------------------
+relationships:
+
+  IS_INSTANCE_OF:
+    from: Product
+    to: Drug
+    description: "SKU của merchant là 1 instance của thuốc chuẩn hoá."
+
+  CONTAINS_INGREDIENT:
+    from: Drug
+    to: ActiveIngredient
+    properties:
+      strength_value: {type: float}
+      strength_unit: {type: string}
+      role: {type: string, enum: [active, excipient], default: active}
+      confidence: {type: float}
+
+  HAS_FORM:
+    from: Drug
+    to: DosageForm
+
+  HAS_ROUTE:
+    from: Drug
+    to: Route
+
+  MANUFACTURED_BY:
+    from: Drug
+    to: Manufacturer
+
+  BELONGS_TO_ATC:
+    from: Drug
+    to: ATCClass
+
+  ATC_PARENT_OF:
+    from: ATCClass
+    to: ATCClass
+    description: "Cây phân cấp ATC level 1 -> 5"
+
+  TREATS:
+    from: Drug
+    to: Indication
+    properties:
+      evidence: {type: string, enum: [label, guideline, literature, derived]}
+      confidence: {type: float}
+      source_id: {type: string}
+
+  PRESENTS_AS:
+    from: Indication
+    to: Symptom
+    description: "Chỉ định X thường biểu hiện qua triệu chứng Y"
+
+  CONTRAINDICATED_WITH:
+    from: Drug
+    to: Contraindication
+    properties:
+      severity: {type: string, enum: [absolute, relative]}
+      source_id: {type: string}
+
+  INTERACTS_WITH:
+    from: Drug
+    to: Drug
+    properties:
+      severity: {type: string, enum: [minor, moderate, major, contraindicated]}
+      mechanism: {type: string}
+      source_id: {type: string}
+
+  EQUIVALENT_TO:
+    from: Drug
+    to: Drug
+    derived: true
+    properties:
+      level: {type: string, enum: [L1_bioequivalent, L2_pharmaceutical], required: true}
+      score: {type: float, description: "0..1"}
+      computed_at: {type: datetime}
+
+  SUBSTITUTE_FOR:
+    from: Drug
+    to: Drug
+    derived: true
+    properties:
+      level: {type: string, enum: [L3_therapeutic, L4_clinical], required: true}
+      score: {type: float}
+      rationale: {type: string}
+      indication_overlap: {type: float, description: "Jaccard của tập chỉ định"}
+      atc_proximity: {type: float, description: "0..1, ATC L5=1.0, L4=0.75, L3=0.5"}
+      computed_at: {type: datetime}
+
+  INCLUDES:
+    from: PrescriptionTemplate
+    to: Drug
+    properties:
+      dose: {type: string}
+      frequency: {type: string}
+      duration: {type: string}
+      note: {type: string}
+
+  TARGETS_INDICATION:
+    from: PrescriptionTemplate
+    to: Indication
+
+  DERIVED_FROM:
+    from: "*"
+    to: Source
+    description: "Bất kỳ node/edge nào được extract từ nguồn ngoài đều phải trace về Source."
+    properties:
+      crawled_at: {type: datetime}
+      extractor_version: {type: string}
+      confidence: {type: float}
+
+# ---------------------------------------------------------------------------
+# Equivalence levels (tham chiếu cho src/graph/derive_edges.py)
+# ---------------------------------------------------------------------------
+equivalence_levels:
+  L1_bioequivalent:
+    criteria: "Cùng ActiveIngredient + cùng Strength + cùng DosageForm + cùng Route"
+    action: auto_suggest
+    score: 1.0
+  L2_pharmaceutical:
+    criteria: "Cùng ActiveIngredient + cùng Strength, khác DosageForm"
+    action: suggest_with_form_warning
+    score_formula: "0.85 nếu same route, 0.7 nếu khác route"
+  L3_therapeutic:
+    criteria: "Cùng ATC level 5, hoặc cùng ATC level 4 + indication_overlap >= 0.8"
+    action: suggest_with_pharmacist_check
+    score_formula: "atc_proximity * 0.5 + indication_overlap * 0.5"
+  L4_clinical:
+    criteria: "Khác ActiveIngredient nhưng cùng symptom cluster qua TREATS->Indication"
+    action: otc_only_suggest
+    score_formula: "indication_overlap only"
+    restrictions: ["is_prescription=false only"]

@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# Env
+.env
+.env.local
+.venv/
+venv/
+
+# Data (large/sensitive — never commit)
+data/raw/
+data/staging/
+data/curated/
+!data/**/.gitkeep
+
+# Neo4j / Postgres dumps
+*.dump
+*.sql.gz
+backups/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Prefect
+.prefect/
+
+# Logs
+*.log
+logs/
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
