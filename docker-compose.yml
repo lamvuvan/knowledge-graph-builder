@@ -52,7 +52,7 @@ services:
     profiles: ["vector"]
 
   prefect:
-    image: prefecthq/prefect:2-python3.11
+    image: prefecthq/prefect:2-python3.10
     container_name: kg-prefect
     command: prefect server start --host 0.0.0.0
     ports:

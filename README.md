@@ -2,7 +2,7 @@
 
 Knowledge Graph + AI Agent hỗ trợ nhân viên nhà thuốc tại Việt Nam: tra cứu đơn thuốc kê sẵn, gợi ý đơn thuốc theo triệu chứng, tìm thuốc thay thế tương đương (hoạt chất / liều / công năng).
 
-- **Stack**: Python 3.11 · Neo4j 5 · Postgres 16 · OpenAI (GPT-4o + text-embedding-3-large) · FastAPI · LangGraph · Streamlit
+- **Stack**: Python 3.10 · Neo4j 5 · Postgres 16 · OpenAI (GPT-4o + text-embedding-3-large) · FastAPI · LangGraph · Streamlit
 - **Quy mô MVP**: < 1,000 SKU, 1 nhà thuốc đơn lẻ
 - **Timeline**: 8–12 tuần tới production
 

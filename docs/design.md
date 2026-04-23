@@ -3,7 +3,7 @@
 > **Mục tiêu**: Hỗ trợ nhân viên bán hàng của nhà thuốc (merchant) tra cứu nhanh đơn thuốc kê sẵn, gợi ý đơn thuốc theo triệu chứng, và tìm thuốc thay thế tương đương dựa trên một Knowledge Graph (KG) được xây dựng từ dữ liệu nội bộ + dữ liệu công khai tại Việt Nam.
 
 - **Quy mô**: < 1,000 SKU (1 nhà thuốc đơn lẻ)
-- **Stack**: Python 3.11 + Neo4j 5 + Postgres 16 + OpenAI (GPT-4o + text-embedding-3-large) + FastAPI + LangGraph
+- **Stack**: Python 3.10 + Neo4j 5 + Postgres 16 + OpenAI (GPT-4o + text-embedding-3-large) + FastAPI + LangGraph
 - **Timeline**: 8–12 tuần tới production cho 1 nhà thuốc
 
 ---
